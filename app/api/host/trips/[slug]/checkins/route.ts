@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { tripCheckins } from "@/db/schema";
+import { serializeCheckin } from "@/lib/server/trip";
 import { resolveTripRequest } from "@/lib/server/tripRoute";
 import { checkinSchema } from "@/lib/validation/tripSchemas";
 
 export const dynamic = "force-dynamic";
 
-/** Marks a day's evening check-in done (re-submitting a day just updates its note). */
+/** Marks a day's evening check-in done for whoever is signed in — each person keeps their own (re-submitting just updates it). */
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const resolved = await resolveTripRequest(request, (await params).slug, "write");
   if ("response" in resolved) return resolved.response;
@@ -21,9 +22,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const [row] = await getDb()
     .insert(tripCheckins)
-    .values({ tripId: resolved.trip.id, day: parsed.data.day, ...values })
-    .onConflictDoUpdate({ target: [tripCheckins.tripId, tripCheckins.day], set: values })
+    .values({ tripId: resolved.trip.id, day: parsed.data.day, author: resolved.author, ...values })
+    .onConflictDoUpdate({ target: [tripCheckins.tripId, tripCheckins.day, tripCheckins.author], set: values })
     .returning();
 
-  return NextResponse.json({ checkin: { day: row.day, highlight: row.highlight, mood: row.mood, completedAt: row.completedAt.toISOString() } });
+  return NextResponse.json({ checkin: serializeCheckin(row) });
 }

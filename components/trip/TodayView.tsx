@@ -6,6 +6,7 @@ import type { ItineraryEvent, TripDay } from "@/db/schema";
 import { AnimatePresence, m } from "@/lib/motion/m";
 import { daysBetween, formatDateRange, formatDayMonth, formatLongDay, formatWeekday, parseStartMinutes, tripPhase } from "@/lib/trip/dates";
 import { pendingCheckins } from "@/lib/trip/money";
+import { isMineOrShared } from "@/lib/trip/people";
 import { useTrip } from "./TripContext";
 import { CheckButton, ContactLinks, CountUp, ease, Fleuron, PotBar, PotRing, Reveal, Rise } from "./ui";
 
@@ -156,18 +157,19 @@ function MoneyGlance({ onOpen }: { onOpen: () => void }) {
 /* ───────────────────────── During the trip ───────────────────────── */
 
 function DuringTrip({ onOpenMoney }: { onOpenMoney: () => void }) {
-  const { bundle, today, minutesNow, setTaskDone } = useTrip();
+  const { bundle, today, minutesNow, setTaskDone, me } = useTrip();
   const day = bundle.days.find((d) => d.date === today);
   const pending = useMemo(
     () =>
       pendingCheckins({
         dayDates: bundle.days.map((d) => d.date),
-        checkedIn: new Set(bundle.checkins.map((c) => c.day)),
+        // Only your own check-in (or an older shared one) closes a day for you.
+        checkedIn: new Set(bundle.checkins.filter((c) => isMineOrShared(c.author, me)).map((c) => c.day)),
         today,
         minutesNow,
         checkinHour: bundle.trip.checkinHour,
       }),
-    [bundle.days, bundle.checkins, today, minutesNow, bundle.trip.checkinHour],
+    [bundle.days, bundle.checkins, today, minutesNow, bundle.trip.checkinHour, me],
   );
   if (!day) return null;
   const confirms = bundle.tasks.filter((t) => t.phase === "during" && t.dueDay === day.date);
@@ -212,6 +214,8 @@ function DuringTrip({ onOpenMoney }: { onOpenMoney: () => void }) {
           </Reveal>
         </Rise>
       )}
+
+      <Memories title="Memories so far" delay={0.3} />
     </div>
   );
 }
@@ -401,7 +405,6 @@ const MOODS = ["Rough", "Meh", "Good", "Great", "Perfect"];
 
 function AfterTrip() {
   const { bundle, money, fmt } = useTrip();
-  const memories = bundle.days.map((d) => ({ day: d, checkin: bundle.checkins.find((c) => c.day === d.date) })).filter((x) => x.checkin?.highlight);
   return (
     <div className="flex flex-col gap-10 pt-6">
       <Rise className="text-center">
@@ -415,21 +418,54 @@ function AfterTrip() {
           <p className="text-xs text-[var(--t-muted)]">of {fmt(money.potUsd)}</p>
         </PotRing>
       </Rise>
-      {memories.length > 0 && (
-        <div className="flex flex-col gap-6">
-          {memories.map(({ day, checkin }, i) => (
-            <Rise key={day.date} delay={0.12 + i * 0.06}>
-              <figure className="text-center">
-                <blockquote className="font-display text-2xl leading-snug italic">“{checkin?.highlight}”</blockquote>
-                <figcaption className="mt-2 text-xs text-[var(--t-muted)]">
-                  {formatWeekday(day.date)} · {day.label}
-                  {checkin?.mood ? ` · ${MOODS[checkin.mood - 1]}` : ""}
+      <Memories delay={0.12} />
+    </div>
+  );
+}
+
+/**
+ * Every day's lines, each under the name of whoever wrote it — two people,
+ * two memories of the same day. Older shared lines stay, unless one of you
+ * has since written the very same words under your own name.
+ */
+function Memories({ title, delay = 0 }: { title?: string; delay?: number }) {
+  const { bundle, nameOf, me } = useTrip();
+  const byDay = bundle.days
+    .map((day) => {
+      const lines = bundle.checkins.filter((c) => c.day === day.date && c.highlight);
+      const owned = new Set(lines.filter((c) => c.author).map((c) => c.highlight?.trim()));
+      const kept = lines
+        .filter((c) => c.author || !owned.has(c.highlight?.trim()))
+        // Yours first, then the other's, then anything shared.
+        .sort((a, b) => rank(a.author) - rank(b.author));
+      return { day, lines: kept };
+    })
+    .filter((x) => x.lines.length > 0);
+  if (byDay.length === 0) return null;
+  function rank(author: string | null) {
+    return author === me ? 0 : author ? 1 : 2;
+  }
+  return (
+    <div className="flex flex-col gap-8">
+      {title && <p className="trip-eyebrow text-center">{title}</p>}
+      {byDay.map(({ day, lines }, i) => (
+        <Rise key={day.date} delay={delay + i * 0.06}>
+          <section className="flex flex-col gap-4 text-center">
+            <p className="text-xs text-[var(--t-muted)]">
+              {formatWeekday(day.date)} · {day.label}
+            </p>
+            {lines.map((c) => (
+              <figure key={c.id}>
+                <blockquote className="font-display text-2xl leading-snug italic">“{c.highlight}”</blockquote>
+                <figcaption className="mt-1 text-xs text-[var(--t-muted)]">
+                  {nameOf(c.author)}
+                  {c.mood ? ` · ${MOODS[c.mood - 1]}` : ""}
                 </figcaption>
               </figure>
-            </Rise>
-          ))}
-        </div>
-      )}
+            ))}
+          </section>
+        </Rise>
+      ))}
     </div>
   );
 }

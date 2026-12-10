@@ -7,6 +7,7 @@ import { minutesInZone, todayInZone } from "@/lib/trip/dates";
 import { saveTripTheme } from "@/lib/trip/theme";
 import type { ThemeId } from "@/lib/theme/themes";
 import { summarizeMoney, type MoneySummary } from "@/lib/trip/money";
+import { authorName } from "@/lib/trip/people";
 import type { CheckinView, SerializedBudgetItem, SerializedExpense, TaskView, TripBundle } from "@/lib/trip/types";
 import { createTripApi, ratesApi, type CreateEventInput, type CreateExpenseInput, type TripApi, type UpdateBudgetItemInput, type UpdateEventInput } from "./tripApi";
 
@@ -18,6 +19,10 @@ type TripStore = {
   bundle: TripBundle;
   /** Host (full control) vs a guest on a one-time pass (everything except managing access). */
   isHost: boolean;
+  /** This device's author key ("host" or "pass:<id>") — the owner of what it writes. */
+  me: string;
+  /** Display name for an author key (null → "Shared"). */
+  nameOf: (author: string | null | undefined) => string;
   /** This device's palette — each person picks their own. */
   themeId: ThemeId;
   setThemeId: (id: ThemeId) => void;
@@ -82,7 +87,19 @@ function upsert<T extends { id: string }>(list: T[], row: T): T[] {
   return list.some((x) => x.id === row.id) ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row];
 }
 
-export function TripProvider({ initial, isHost, themeId: initialTheme, children }: { initial: TripBundle; isHost: boolean; themeId: ThemeId; children: React.ReactNode }) {
+export function TripProvider({
+  initial,
+  isHost,
+  me,
+  themeId: initialTheme,
+  children,
+}: {
+  initial: TripBundle;
+  isHost: boolean;
+  me: string;
+  themeId: ThemeId;
+  children: React.ReactNode;
+}) {
   const [themeId, setThemeState] = useState<ThemeId>(initialTheme);
   const setThemeId = useCallback((id: ThemeId) => {
     setThemeState(id);
@@ -305,7 +322,7 @@ export function TripProvider({ initial, isHost, themeId: initialTheme, children 
     async (input: { day: string; highlight?: string | null; mood?: number | null }) => {
       try {
         const checkin = await api.checkins.save(input);
-        setBundle((b) => ({ ...b, checkins: [...b.checkins.filter((c) => c.day !== checkin.day), checkin] }));
+        setBundle((b) => ({ ...b, checkins: upsert(b.checkins, checkin) }));
         return checkin;
       } catch (err) {
         reportError(err);
@@ -333,6 +350,8 @@ export function TripProvider({ initial, isHost, themeId: initialTheme, children 
   const value: TripStore = {
     bundle,
     isHost,
+    me,
+    nameOf: (author) => authorName(author, bundle.people),
     themeId,
     setThemeId,
     api,

@@ -8,6 +8,7 @@ import { daysBetween, tripPhase } from "@/lib/trip/dates";
 import { tripThemeVars } from "@/lib/trip/theme";
 import type { TripBundle } from "@/lib/trip/types";
 import { CheckinSheet } from "./CheckinSheet";
+import { useInstallApp } from "./useInstallApp";
 import { InsightsView } from "./InsightsView";
 import { MoneyView } from "./MoneyView";
 import { PlanView } from "./PlanView";
@@ -29,18 +30,21 @@ export type TripTab = "today" | "plan" | "money" | "insights";
 export function TripApp({
   initial,
   access,
+  me,
   themeId,
   entry,
 }: {
   initial: TripBundle;
   access: "host" | "guest";
+  /** This device's author key — whose name its check-ins, spends and memories go under. */
+  me: string;
   themeId: ThemeId;
   entry: { tab?: TripTab; log?: boolean; checkin?: string };
 }) {
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
-        <TripProvider initial={initial} isHost={access === "host"} themeId={themeId}>
+        <TripProvider initial={initial} isHost={access === "host"} me={me} themeId={themeId}>
           <Shell entry={entry} />
         </TripProvider>
       </MotionConfig>
@@ -60,6 +64,8 @@ function Shell({ entry }: { entry: { tab?: TripTab; log?: boolean; checkin?: str
   const { trip, days } = bundle;
   const [tab, setTab] = useState<TripTab>(entry.tab ?? "today");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Mounted from the start so Chrome's install offer is caught whenever it comes.
+  useInstallApp();
 
   // Deep links open their sheet once, then the URL is cleaned so a refresh doesn't reopen it.
   useEffect(() => {

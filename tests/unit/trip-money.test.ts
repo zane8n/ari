@@ -36,6 +36,7 @@ function spend(amountUsd: number, partial: Partial<SerializedExpense> = {}): Ser
     day: "2026-12-10",
     category: "food",
     label: "x",
+    author: null,
     amount: amountUsd * 129,
     currency: "KES",
     amountUsd,

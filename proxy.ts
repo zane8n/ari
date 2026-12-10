@@ -21,6 +21,9 @@ function buildCsp(nonce: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
+    // The trip app's service worker and manifest. Explicit because 'strict-dynamic' makes script-src ignore 'self'.
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

@@ -60,6 +60,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       currency: data.currency,
       amountUsd: amountUsd.toFixed(2),
       fund: data.fund ?? (linked?.isReserve ? "reserve" : "pot"),
+      author: resolved.author,
     })
     .returning();
 

@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "@/db/client";
-import { tripPasses, type Trip, type TripPass } from "@/db/schema";
+import { tripPasses, type AuthorKey, type Trip, type TripPass } from "@/db/schema";
 import { getEnv } from "@/lib/config/env";
 import { hashToken } from "./invites";
 import { hasValidHostSession } from "./host-auth";
@@ -76,9 +76,20 @@ export async function currentGuestPass(): Promise<TripPass | null> {
   return pass;
 }
 
-/** Host session wins; otherwise a valid pass for this exact trip; otherwise no access. */
-export async function getTripAccess(trip: Pick<Trip, "id">): Promise<TripAccess | null> {
-  if (await hasValidHostSession()) return "host";
+export type TripViewer = { access: TripAccess; author: AuthorKey };
+
+/**
+ * Who is looking, and whose name their writes go under: the host session is
+ * `"host"`, a guest is their pass (so each pass keeps its own check-ins,
+ * spends and memories). Host session wins; otherwise a valid pass for this
+ * exact trip; otherwise no access.
+ */
+export async function getTripViewer(trip: Pick<Trip, "id">): Promise<TripViewer | null> {
+  if (await hasValidHostSession()) return { access: "host", author: "host" };
   const pass = await currentGuestPass();
-  return pass && pass.tripId === trip.id ? "guest" : null;
+  return pass && pass.tripId === trip.id ? { access: "guest", author: `pass:${pass.id}` } : null;
+}
+
+export async function getTripAccess(trip: Pick<Trip, "id">): Promise<TripAccess | null> {
+  return (await getTripViewer(trip))?.access ?? null;
 }

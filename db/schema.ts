@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const INVITE_STATUS_VALUES = ["issued", "opened", "sealed", "revoked"] as const;
 export type InviteStatus = (typeof INVITE_STATUS_VALUES)[number];
@@ -173,6 +173,8 @@ export const expenses = pgTable(
     currency: text("currency").$type<Currency>().notNull(),
     amountUsd: numeric("amount_usd", { precision: 10, scale: 2 }).notNull(),
     fund: text("fund").$type<ExpenseFund>().notNull().default("pot"),
+    /** Who logged it (see `AuthorKey`). Null on rows logged before authorship existed. */
+    author: text("author"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -211,6 +213,8 @@ export const itineraryEvents = pgTable(
     originalDay: date("original_day"),
     notes: text("notes"),
     isCustom: boolean("is_custom").notNull().default(false),
+    /** Who added it, for events added on the trip (see `AuthorKey`). Null for planned/seeded rows. */
+    author: text("author"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -220,20 +224,31 @@ export const itineraryEvents = pgTable(
 export type ItineraryEvent = typeof itineraryEvents.$inferSelect;
 export type NewItineraryEvent = typeof itineraryEvents.$inferInsert;
 
-/** One row per day the evening check-in was completed. */
+/**
+ * Who wrote a row: `"host"` (the password session) or `"pass:<pass id>"` (a
+ * guest's device). Null means it predates authorship — shown as shared.
+ */
+export type AuthorKey = "host" | `pass:${string}`;
+
+/**
+ * One evening check-in per person per day — each keeps their own memory of
+ * it. Rows from before authorship have a null author (one per day at most).
+ */
 export const tripCheckins = pgTable(
   "trip_checkins",
   {
+    id: uuid("id").primaryKey().defaultRandom(),
     tripId: uuid("trip_id")
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
     day: date("day").notNull(),
+    author: text("author"),
     highlight: text("highlight"),
     mood: integer("mood"),
     completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.tripId, table.day] }),
+    uniqueIndex("trip_checkins_trip_day_author_idx").on(table.tripId, table.day, table.author),
     check("trip_checkins_mood_check", sql`${table.mood} IS NULL OR (${table.mood} BETWEEN 1 AND 5)`),
   ],
 );
