@@ -183,6 +183,17 @@ is a POST). A guest can do everything on the trip except manage passes, and
 can't see other trips or the host view. *Withdraw* signs the device out on its
 next request.
 
+**Whose is what.** Every check-in, spend and added plan is stamped with its
+author: the host session, or the pass it came through (`author` columns,
+`lib/trip/people.ts`). Each person closes each day with their own check-in, and
+the Memories (during and after the trip) show both lines under both names.
+Rows from before authorship stay untouched and read as *Shared*.
+
+**Install as an app.** The trip page ships a manifest with real icons
+(`/trip-icon/*`) and a no-cache service worker (`public/trip-sw.js`, offline
+page only), so Chrome on Android offers *Install*; the trip menu has the button.
+Claim a pass in Chrome first: the installed app shares Chrome's cookies.
+
 **Database migrations run automatically on every Vercel build**
 (`scripts/build-migrate.ts`, the first step of `pnpm build`) — transactional,
 so a failure rolls back and fails the build, leaving the previous deployment

@@ -25,6 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       location: parsed.data.location ?? null,
       linkedBudgetItemId: parsed.data.linkedBudgetItemId ?? null,
       isCustom: true,
+      author: resolved.author,
     })
     .returning();
 

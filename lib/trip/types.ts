@@ -31,7 +31,8 @@ export type TripView = {
 
 export type { Trip };
 
-export type CheckinView = { day: string; highlight: string | null; mood: number | null; completedAt: string };
+/** `author` is an `AuthorKey`, or null for a check-in written before each person had their own. */
+export type CheckinView = { id: string; day: string; author: string | null; highlight: string | null; mood: number | null; completedAt: string };
 
 export type TaskView = Omit<import("@/db/schema").TripTask, "doneAt"> & { doneAt: string | null };
 
@@ -43,4 +44,6 @@ export type TripBundle = {
   days: import("@/db/schema").TripDay[];
   checkins: CheckinView[];
   tasks: TaskView[];
+  /** Author key → display name for everyone who can write on this trip. */
+  people: Record<string, string>;
 };

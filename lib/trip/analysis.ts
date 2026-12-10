@@ -173,7 +173,7 @@ export function analyzeTrip(params: {
     budgetAdherencePct,
     itineraryCompletionPct,
     checkinStreak,
-    checkinsDone: checkins.length,
+    checkinsDone: checked.size,
     eventStatusCounts,
     categoryBreakdown,
     daySpend,

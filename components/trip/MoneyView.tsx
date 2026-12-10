@@ -361,7 +361,7 @@ function AddLineForm({ onDone }: { onDone: () => void }) {
 }
 
 function Payments() {
-  const { bundle, fmt, removeExpense } = useTrip();
+  const { bundle, fmt, removeExpense, me, nameOf } = useTrip();
   const [showAll, setShowAll] = useState(false);
   const groups = useMemo(() => {
     const sorted = [...bundle.expenses].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -390,6 +390,7 @@ function Payments() {
                 <span className="min-w-0 flex-1 truncate">
                   {e.label}
                   {e.fund === "reserve" && <span className="trip-tag ml-1.5 !bg-[var(--t-coral-soft)] !text-[var(--t-coral)]">Reserve</span>}
+                  {e.author && <span className="ml-1.5 text-[11px] text-[var(--t-muted)]">· {e.author === me ? "you" : nameOf(e.author)}</span>}
                 </span>
                 <span className="shrink-0 tabular-nums">{formatMoney(e.amount, e.currency)}</span>
                 <button type="button" onClick={() => removeExpense(e.id)} aria-label={`Remove ${e.label}`} className="trip-btn trip-btn-quiet !min-h-[36px] shrink-0 !px-2">

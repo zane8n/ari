@@ -11,14 +11,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const base = `/host/trip/${slug}`;
   return NextResponse.json(
     {
+      id: base,
       name: "Trip",
       short_name: "Trip",
+      description: "Our trip: today, the plan, the money and the memories.",
       start_url: base,
       scope: base,
       display: "standalone",
+      orientation: "portrait",
       background_color: "#fbf2f8",
       theme_color: "#fbf2f8",
-      icons: [],
+      icons: [
+        { src: "/trip-icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: "/trip-icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
+        { src: "/trip-icon/maskable-512", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ],
       shortcuts: [
         { name: "Log a spend", short_name: "Log", url: `${base}?log=1` },
         { name: "Money", url: `${base}?tab=money` },

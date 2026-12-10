@@ -23,8 +23,10 @@ export function CheckinSheet() {
 }
 
 function CheckinBody({ day }: { day: string }) {
-  const { closeCheckin, bundle, money, fmt, setEventStatus, logExpense, updateItem, openLog, saveCheckin, showToast, rates } = useTrip();
-  const existing = bundle.checkins.find((c) => c.day === day);
+  const { closeCheckin, bundle, money, fmt, setEventStatus, logExpense, updateItem, openLog, saveCheckin, showToast, rates, me, nameOf } = useTrip();
+  // Each person closes the day for themselves; what the others wrote is shown, never overwritten.
+  const existing = bundle.checkins.find((c) => c.day === day && c.author === me);
+  const others = bundle.checkins.filter((c) => c.day === day && c.author !== me && c.highlight);
   const [step, setStep] = useState(0);
   const [mood, setMood] = useState<number | null>(existing?.mood ?? null);
   const [highlight, setHighlight] = useState(existing?.highlight ?? "");
@@ -286,8 +288,14 @@ function CheckinBody({ day }: { day: string }) {
               ))}
             </div>
           </fieldset>
+          {others.map((c) => (
+            <figure key={c.id} className="trip-soft px-4 py-3">
+              <blockquote className="font-display text-lg leading-snug italic">“{c.highlight}”</blockquote>
+              <figcaption className="mt-1 text-[11px] text-[var(--t-muted)]">{nameOf(c.author)}</figcaption>
+            </figure>
+          ))}
           <label className="flex flex-col gap-1">
-            <span className="trip-eyebrow">One line to remember it by</span>
+            <span className="trip-eyebrow">Your line to remember it by</span>
             <textarea value={highlight} onChange={(e) => setHighlight(e.target.value)} rows={2} maxLength={280} placeholder="The glow in the water…" className="trip-input" />
           </label>
           {bundle.trip.spendCurrency !== "USD" && (

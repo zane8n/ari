@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarPlus, Copy, ShareNetwork } from "@phosphor-icons/react";
+import { CalendarPlus, Copy, DeviceMobile, ShareNetwork } from "@phosphor-icons/react";
 import { m } from "@/lib/motion/m";
 import { useTrip } from "./TripContext";
 import { Sheet, ThemePicker } from "./ui";
+import { useInstallApp } from "./useInstallApp";
 
 type PassView = { id: string; label: string; createdAt: string; claimedAt: string | null; lastSeenAt: string | null; revokedAt: string | null };
 
@@ -36,6 +37,7 @@ export function TripMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
           </section>
         )}
 
+        <InstallApp />
         {isHost && <Passes />}
         <section>
           <a href={api.remindersUrl} download className="trip-soft flex items-center gap-3 px-5 py-4">
@@ -186,6 +188,29 @@ function Passes() {
             );
           })}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** Put the tracker on the home screen as its own app — a real button where Chrome allows, plain directions otherwise. */
+function InstallApp() {
+  const { state, install } = useInstallApp();
+  if (state === "installed") return null;
+  return (
+    <section>
+      {state === "ready" ? (
+        <button type="button" onClick={install} className="trip-soft flex w-full items-center gap-3 px-5 py-4 text-left">
+          <DeviceMobile size={22} className="shrink-0 text-[var(--t-sea)]" />
+          <span className="text-sm">Install as an app on this phone</span>
+        </button>
+      ) : (
+        <div className="trip-soft flex items-center gap-3 px-5 py-4">
+          <DeviceMobile size={22} className="shrink-0 text-[var(--t-sea)]" />
+          <span className="text-sm">
+            To keep it as an app: in Chrome tap <b>⋮</b> → <b>Add to Home screen</b> → <b>Install</b>. On iPhone: Share → <b>Add to Home Screen</b>.
+          </span>
+        </div>
       )}
     </section>
   );
